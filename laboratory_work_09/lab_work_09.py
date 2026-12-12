@@ -21,12 +21,7 @@ PATTERNS = (
 
 
 def analyze(text):
-    # Дата и время остаются отдельными объектами при поиске числовых токенов.
-    masked = text
-    for _, pattern in PATTERNS[:2]:
-        masked = re.sub(pattern, lambda match: " " * len(match[0]), masked)
-    return [re.findall(pattern, masked if 2 <= i <= 3 else text)
-            for i, (_, pattern) in enumerate(PATTERNS)]
+    return [re.findall(pattern, text) for _, pattern in PATTERNS]
 
 
 def main():

@@ -5,10 +5,11 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from parser import LexError, ParseError, parse
+from ast_nodes import Node, Программа, Возврат, БинОп, Число
 
 
 def in_program(body):
-    return parse("программа demo { " + body + " } конец")["body"][0]
+    return parse("программа demo { " + body + " } конец").body[0].to_dict()
 
 
 class ParserTests(unittest.TestCase):
@@ -16,7 +17,15 @@ class ParserTests(unittest.TestCase):
         p = Path(__file__).with_name("example")
         actual = parse(p.with_suffix(".src").read_text(encoding="utf-8"))
         expected = json.loads(p.with_suffix(".json").read_text(encoding="utf-8"))
-        self.assertEqual(actual, expected)
+        self.assertEqual(actual.to_dict(), expected)
+
+    def test_node_classes(self):
+        tree = parse("программа demo { возврат 1+2; } конец")
+        self.assertIsInstance(tree, Программа)
+        self.assertIsInstance(tree, Node)
+        self.assertIsInstance(tree.body[0], Возврат)
+        self.assertIsInstance(tree.body[0].expr, БинОп)
+        self.assertIsInstance(tree.body[0].expr.left, Число)
 
     def test_statements(self):
         for body, kind in (

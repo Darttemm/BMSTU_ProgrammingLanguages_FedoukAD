@@ -1,6 +1,9 @@
 from pathlib import Path
 import sys
 
+from ast_nodes import (Программа, Объявл, Присв, Если, Пока, Печать, Возврат,
+                       Блок, БинОп, УнОп, Число, Строка, Имя)
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "laboratory_work_10"))
 from lexer import LexError, tokenize
 
@@ -14,10 +17,6 @@ class ParseError(Exception):
     def __init__(self, message, token):
         self.line, self.col = token.line, token.col
         super().__init__(f"ParseError [{token.line}:{token.col}]: {message}")
-
-
-def node(kind, **attrs):
-    return {"kind": kind, **attrs}
 
 
 class Parser:
@@ -56,7 +55,7 @@ class Parser:
             raise ParseError("ожидалось 'конец'", end)
         self.take()
         self.expect("EOF")
-        return node("Программа", name=name, body=body)
+        return Программа(name=name, body=body)
 
     def block(self):
         self.expect("SEP", "{")
@@ -71,10 +70,10 @@ class Parser:
             cond = self.expr()
             then = self.block()
             other = self.block() if self.match("KW", "иначе") else None
-            return node("Если", cond=cond, then=then, els=other)
+            return Если(cond=cond, then=then, els=other)
         if self.match("KW", "пока"):
             cond = self.expr()
-            return node("Пока", cond=cond, body=self.block())
+            return Пока(cond=cond, body=self.block())
         if self.match("KW", "печать"):
             args = []
             if self.match("SEP", "("):
@@ -83,15 +82,15 @@ class Parser:
                     args.append(self.expr())
                 self.expect("SEP", ")")
             self.expect("SEP", ";")
-            return node("Печать", args=args)
+            return Печать(args=args)
         if self.match("KW", "возврат"):
             if self.match("SEP", ";"):
-                return node("Возврат", expr=None)
+                return Возврат(expr=None)
             expr = self.expr()
             self.expect("SEP", ";")
-            return node("Возврат", expr=expr)
+            return Возврат(expr=expr)
         if self.peek().kind == "SEP" and self.peek().value == "{":
-            return node("Блок", body=self.block())
+            return Блок(body=self.block())
         return self.named_statement()
 
     def named_statement(self):
@@ -102,14 +101,14 @@ class Parser:
                 raise ParseError("ожидалось название типа", typ)
             value = self.expr() if self.match("OP", "=") else None
             self.expect("SEP", ";")
-            return node("Объявл", name=name, typ=typ.value, init=value)
+            return Объявл(name=name, typ=typ.value, init=value)
         op = self.peek()
         if op.kind != "OP" or op.value not in ("=", "+=", "-="):
             raise ParseError("ожидалось присваивание", op)
         self.take()
         value = self.expr()
         self.expect("SEP", ";")
-        return node("Присв", name=name, op=op.value, expr=value)
+        return Присв(name=name, op=op.value, expr=value)
 
     def expr(self, level=0):
         if level == len(PRECEDENCE):
@@ -117,14 +116,14 @@ class Parser:
         left = self.expr(level + 1)
         while self.peek().kind == "OP" and self.peek().value in PRECEDENCE[level]:
             op = self.take().value
-            left = node("БинОп", op=op, left=left, right=self.expr(level + 1))
+            left = БинОп(op=op, left=left, right=self.expr(level + 1))
         return left
 
     def unary(self):
         tok = self.peek()
         if tok.kind == "OP" and tok.value in ("!", "-", "+"):
             self.take()
-            return node("УнОп", op=tok.value, expr=self.unary())
+            return УнОп(op=tok.value, expr=self.unary())
         if self.match("SEP", "("):
             value = self.expr()
             self.expect("SEP", ")")
@@ -142,10 +141,10 @@ class Parser:
                     number = int(value, base)
             except ValueError:
                 raise ParseError("числовой литерал вне диапазона", tok) from None
-            return node("Число", value=number)
+            return Число(value=number)
         if tok.kind in ("STR", "ID"):
             self.take()
-            return node("Строка" if tok.kind == "STR" else "Имя", value=tok.value)
+            return Строка(value=tok.value) if tok.kind == "STR" else Имя(value=tok.value)
         raise ParseError(f"ожидалось выражение, получено {tok.value!r}", tok)
 
 

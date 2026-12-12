@@ -14,7 +14,7 @@ def main():
         tree = parse(args.source.read_text(encoding="utf-8"))
     except (OSError, ValueError, LexError, ParseError) as error:
         cli.exit(1, f"{error}\n")
-    print(json.dumps(tree, ensure_ascii=False, indent=2))
+    print(json.dumps(tree.to_dict(), ensure_ascii=False, indent=2))
     return 0
 
 
